@@ -34,7 +34,7 @@ Feature: User Management API
 
   Scenario: Non-admin cannot get all users
     Given I am authenticated as a regular user
-    When I request all users
+    When I request all users as regular user
     Then I should receive an unauthorized error
 
   Scenario: Admin can delete a user
@@ -45,8 +45,8 @@ Feature: User Management API
 
   Scenario: Non-admin cannot delete a user
     Given I am authenticated as a regular user
-    And a user exists with email "todelete@example.com"
-    When I delete the user with email "todelete@example.com"
+    And a user exists with email "todelete2@example.com"
+    When I delete the user with email "todelete2@example.com" as regular user
     Then I should receive an unauthorized error
 
   Scenario: Delete non-existing user

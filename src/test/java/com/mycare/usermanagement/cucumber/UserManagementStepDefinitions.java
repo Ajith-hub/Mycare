@@ -6,6 +6,7 @@ import com.mycare.usermanagement.dto.UserRegistrationDto;
 import com.mycare.usermanagement.entity.User;
 import com.mycare.usermanagement.repository.UserRepository;
 import io.cucumber.datatable.DataTable;
+import io.cucumber.java.Before;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
@@ -17,6 +18,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
@@ -25,8 +27,6 @@ import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@ActiveProfiles("test")
 public class UserManagementStepDefinitions {
 
     @LocalServerPort
@@ -43,7 +43,15 @@ public class UserManagementStepDefinitions {
 
     private Response response;
     private String adminAuth = "admin:admin123";
-    private String userAuth = "user@example.com:password123";
+    private String regularUserEmail = "regularuser@example.com";
+    private String regularUserPassword = "password123";
+
+    @Before
+    public void setUp() {
+        // Clean up database before each scenario
+        userRepository.deleteAll();
+        userRepository.flush();
+    }
 
     @Given("the application is running")
     public void theApplicationIsRunning() {
@@ -135,17 +143,19 @@ public class UserManagementStepDefinitions {
 
     @Given("I am authenticated as a regular user")
     public void iAmAuthenticatedAsARegularUser() {
-        // Create a regular user for authentication
-        User user = User.builder()
-                .name("Regular User")
-                .email("user@example.com")
-                .password(passwordEncoder.encode("password123"))
-                .gender(User.Gender.MALE)
-                .ipAddress("192.168.1.1")
-                .country("United States")
-                .role(User.Role.USER)
-                .build();
-        userRepository.save(user);
+        // Create a regular user for authentication if not exists
+        if (!userRepository.existsByEmail(regularUserEmail)) {
+            User user = User.builder()
+                    .name("Regular User")
+                    .email(regularUserEmail)
+                    .password(passwordEncoder.encode(regularUserPassword))
+                    .gender(User.Gender.MALE)
+                    .ipAddress("192.168.1.1")
+                    .country("United States")
+                    .role(User.Role.USER)
+                    .build();
+            userRepository.save(user);
+        }
     }
 
     @Given("there are multiple users in the system")
@@ -182,10 +192,26 @@ public class UserManagementStepDefinitions {
                 .get("/api/users");
     }
 
+    @When("I request all users as regular user")
+    public void iRequestAllUsersAsRegularUser() {
+        response = given()
+                .auth().preemptive().basic(regularUserEmail, regularUserPassword)
+                .when()
+                .get("/api/users");
+    }
+
     @When("I delete the user with email {string}")
     public void iDeleteTheUserWithEmail(String email) {
         response = given()
                 .auth().preemptive().basic("admin", "admin123")
+                .when()
+                .delete("/api/users/" + email);
+    }
+
+    @When("I delete the user with email {string} as regular user")
+    public void iDeleteTheUserWithEmailAsRegularUser(String email) {
+        response = given()
+                .auth().preemptive().basic(regularUserEmail, regularUserPassword)
                 .when()
                 .delete("/api/users/" + email);
     }

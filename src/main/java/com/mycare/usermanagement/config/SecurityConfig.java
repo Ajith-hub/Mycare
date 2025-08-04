@@ -1,5 +1,6 @@
 package com.mycare.usermanagement.config;
 
+import com.mycare.usermanagement.security.CompositeUserDetailsService;
 import com.mycare.usermanagement.security.CustomUserDetailsService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
@@ -34,14 +35,6 @@ public class SecurityConfig {
     }
     
     @Bean
-    public DaoAuthenticationProvider daoAuthenticationProvider() {
-        DaoAuthenticationProvider authProvider = new DaoAuthenticationProvider();
-        authProvider.setUserDetailsService(customUserDetailsService);
-        authProvider.setPasswordEncoder(passwordEncoder());
-        return authProvider;
-    }
-    
-    @Bean
     public UserDetailsService inMemoryUserDetailsService() {
         UserDetails admin = User.builder()
                 .username("admin")
@@ -50,6 +43,19 @@ public class SecurityConfig {
                 .build();
         
         return new InMemoryUserDetailsManager(admin);
+    }
+    
+    @Bean
+    public CompositeUserDetailsService compositeUserDetailsService() {
+        return new CompositeUserDetailsService(customUserDetailsService, inMemoryUserDetailsService());
+    }
+    
+    @Bean
+    public DaoAuthenticationProvider daoAuthenticationProvider() {
+        DaoAuthenticationProvider authProvider = new DaoAuthenticationProvider();
+        authProvider.setUserDetailsService(compositeUserDetailsService());
+        authProvider.setPasswordEncoder(passwordEncoder());
+        return authProvider;
     }
     
     @Bean
@@ -70,8 +76,7 @@ public class SecurityConfig {
             )
             .httpBasic(basic -> {})
             .headers(headers -> headers.frameOptions(frame -> frame.disable()))
-            .authenticationProvider(daoAuthenticationProvider())
-            .userDetailsService(inMemoryUserDetailsService());
+            .authenticationProvider(daoAuthenticationProvider());
             
         return http.build();
     }
